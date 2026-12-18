@@ -8,6 +8,7 @@ import { z } from "zod";
 import { EXPORT_DIR, HOME, downloadExport, openSignIn, signedInAs } from "./browser.ts";
 import { loadDatasets, unpackExport, writeExport, type Dataset } from "./data.ts";
 import { enrichFilms } from "./films.ts";
+import { fetchActivity } from "./rss.ts";
 import { diaryYears, latestYear, renderWrapped, wrap } from "./wrapped.ts";
 
 function summarize(datasets: Dataset[]) {
@@ -69,6 +70,20 @@ async function importExport(path: string) {
     throw new Error(`Cannot read ${path}: ${e instanceof Error ? e.message : String(e)}`);
   }
   return ingest(zip);
+}
+
+function exportUsername(): string | undefined {
+  try {
+    return loadDatasets(EXPORT_DIR).find((d) => d.name === "profile")?.rows[0]?.Username || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+async function recentActivity(username?: string) {
+  const name = username ?? exportUsername();
+  if (!name) throw new Error("No local export to read the username from. Pass a Letterboxd `username`.");
+  return { username: name, activity: await fetchActivity(name) };
 }
 
 function makeWrapped(year?: number) {
@@ -184,6 +199,18 @@ if (cmd === "login") {
         }
         return { name, total: dataset.rows.length, offset, rows: dataset.rows.slice(offset, offset + limit) };
       }),
+  );
+
+  server.registerTool(
+    "recent_activity",
+    {
+      description:
+        "Live from Letterboxd's public RSS feed, no export or Chrome needed: a member's latest diary entries (film, year, watched date, rating, rewatch, liked, TMDB ID, poster URL, link). Limited to the latest 10 entries. Works for any public member, so use it to see what a friend has watched lately. Defaults to the user's own username from the local export. Errors if the member does not exist.",
+      inputSchema: {
+        username: z.string().optional().describe("Letterboxd username. Defaults to the user's own, read from the local export."),
+      },
+    },
+    ({ username }) => tool(() => recentActivity(username)),
   );
 
   server.registerTool(
