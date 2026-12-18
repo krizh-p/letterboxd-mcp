@@ -4,9 +4,10 @@ A stdio MCP server that gives any agent your Letterboxd data. Letterboxd sits be
 
 ## Layout
 
-- `src/index.ts`: entry point. No argument starts the MCP server. `login` and `sync` run the same steps from a terminal.
+- `src/index.ts`: entry point. No argument starts the MCP server. `login`, `sync`, `import <zip>`, and `wrapped [year] [friend ...]` run the same steps from a terminal.
 - `src/browser.ts`: Chrome profile, sign-in, and export download.
 - `src/data.ts`: unzips the export and parses each CSV into rows.
+- `src/rss.ts`: parses and fetches a member's public RSS feed. Unlike the rest of letterboxd.com, the feed answers plain HTTP requests, so it needs no browser.
 - `src/films.ts`: builds the `films` dataset from TMDB (needs `TMDB_API_KEY`), cached per film.
 
 ## Commands
@@ -14,6 +15,7 @@ A stdio MCP server that gives any agent your Letterboxd data. Letterboxd sits be
 - `npm run check`: type-check.
 - `npm run login`: open Chrome to sign in.
 - `npm run sync`: download a fresh export.
+- `npm run import <zip>`: load an export ZIP you downloaded yourself, no Chrome.
 
 Node 22.18 or later runs the TypeScript directly through type stripping, so the code may use only erasable syntax (no enums, namespaces, or parameter properties).
 

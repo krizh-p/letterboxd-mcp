@@ -13,6 +13,8 @@ npm install
 npm run login   # Chrome opens; sign in to Letterboxd, then close the window
 ```
 
+Or skip Chrome: download your export ZIP from Letterboxd (Settings > Data > Export your data) and call `import_export` with its path, or run `npm run import <zip>`.
+
 Data lives in `~/.letterboxd-mcp` (override with `LETTERBOXD_MCP_HOME`). Set `LETTERBOXD_MCP_CHROME` to the Chrome executable if it is not in the default install location.
 
 ## MCP client config
@@ -40,11 +42,14 @@ Claude Desktop, Cursor, and others:
 
 - `login`: opens Chrome on the sign-in page and returns at once. Sign in, then close the window to save the session.
 - `sync`: download a fresh export and replace the local copy; returns each dataset's name, rows, columns, and CSV path.
+- `import_export`: `{ path }` loads an export ZIP you downloaded yourself, with the same result as `sync` and no Chrome or sign-in. It rejects a file that is not a readable ZIP or not a Letterboxd export.
 - `list_datasets`: the same summary from the local copy, no browser.
 - `get_dataset`: `{ name, offset?, limit? }` returns `{ name, total, offset, rows }`.
-- `wrapped`: `{ year? }` writes `~/.letterboxd-mcp/wrapped-<year>.html`, a story-style year in film, and returns its path, URL, and stats. Genres, hours, directors, actors, and posters need the TMDB `films` dataset.
+- `recent_activity`: `{ username? }` returns a member's latest 10 diary entries live from Letterboxd's public RSS feed (film, year, watched date, rating, rewatch, liked, TMDB ID, poster, link). It works for any public member, including friends, and defaults to you.
+- `write_import_csv`: `{ name, films: [{ title, year?, tmdbId? }], overwrite? }` writes `~/.letterboxd-mcp/imports/<name>.csv` and returns its path and row count. Upload it at https://letterboxd.com/import/ to add the films to a list or watchlist. Pass `tmdbId` for exact matches. It will not replace an existing file unless `overwrite` is true.
+- `wrapped`: `{ year?, friends? }` writes `~/.letterboxd-mcp/wrapped-<year>.html`, a story-style year in film, and returns its path, URL, and stats. Genres, hours, directors, actors, and posters need the TMDB `films` dataset. `friends` (up to 10 Letterboxd usernames) adds three slides from their public RSS feeds: how much of their recent watching you have seen, your biggest rating disagreement, and what is on their radar that you have not seen. Feeds hold only each friend's latest 10 diary entries, so these slides say "lately". A friend whose feed cannot be read is skipped and listed in `friendErrors`.
 
-Flow: `login` once, `sync`, then `list_datasets` / `get_dataset`. Agents with file access can read the CSV paths directly.
+Flow: `login` once and `sync` (or `import_export`), then `list_datasets` / `get_dataset`. Agents with file access can read the CSV paths directly.
 
 ## Film metadata (optional, TMDB)
 
@@ -78,4 +83,4 @@ Without a key, `sync` skips this step and says so. Film lookups never touch Lett
 
 TMDB is free for non-commercial use with attribution: this product uses the TMDB API but is not endorsed or certified by TMDB.
 
-`npm run sync`, `npm run wrapped [year]`, `npm test`, and `npm run check` are also available.
+`npm run sync`, `npm run import <zip>`, `npm run wrapped [year] [friend ...]`, `npm test`, and `npm run check` are also available.
