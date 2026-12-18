@@ -18,4 +18,4 @@ Node 22.18 or later runs the TypeScript directly through type stripping, so the 
 
 ## Commits
 
-Use Conventional Commits: `type(scope): subject`. Pick the type that fits the change: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `build`, `perf`. Write the subject in the imperative, lowercase, with no trailing period. Example: `fix(browser): wait for the export download to finish`.
+Use Conventional Commits: `type(scope): subject`. Never add attribution (no `Co-Authored-By` or "Generated with" lines). Pick the type that fits the change: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `build`, `perf`. Write the subject in the imperative, lowercase, with no trailing period. Example: `fix(browser): wait for the export download to finish`.
