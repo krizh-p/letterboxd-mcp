@@ -33,12 +33,17 @@ function tmdbKey(): string | undefined {
   }
 }
 
+function filmsSummary({ matched, total, pending }: { matched: number; total: number; pending: number }): string {
+  const done = `films: matched ${matched}/${total} on TMDB.`;
+  return pending ? `${done} ${pending} films not looked up yet (TMDB rate limit); call sync again to continue.` : done;
+}
+
 async function filmsCsv(zip: Uint8Array): Promise<{ extra: Record<string, string>; filmsNote: string }> {
   const key = tmdbKey();
   if (!key) return { extra: {}, filmsNote: `films dataset skipped: set TMDB_API_KEY in ${ENV_FILE} (see README).` };
   try {
     const films = await enrichFilms(unpackExport(zip), key, join(HOME, "tmdb-cache.json"));
-    return { extra: { "films.csv": films.csv }, filmsNote: `films: matched ${films.matched}/${films.total} on TMDB.` };
+    return { extra: { "films.csv": films.csv }, filmsNote: filmsSummary(films) };
   } catch (e) {
     return { extra: {}, filmsNote: `films dataset skipped: ${e instanceof Error ? e.message : String(e)}` };
   }

@@ -47,7 +47,7 @@ Flow: `login` once, `sync`, then `list_datasets` / `get_dataset`. Agents with fi
 
 ## Film metadata (optional, TMDB)
 
-With a free TMDB API key, `sync` also builds a `films` dataset: one row per film in your watched list, ratings, watchlist, liked films, and lists. Columns: TMDB ID, TMDB Type (`movie` or `tv`), IMDb ID, Genres, Directors (creators for TV), Cast (top 10), Runtime (minutes), Countries, Languages, Original Language, Studios, Release Date, TMDB Rating, TMDB Votes, Popularity, Budget, Revenue, Poster URL, Overview. Multi-value fields are separated by `; `. A film TMDB cannot match keeps its row with these columns empty.
+With a free TMDB API key, `sync` also builds a `films` dataset: one row per film in your watched list, ratings, watchlist, liked films, and lists. Columns: TMDB ID, TMDB Type (`movie` or `tv`), IMDb ID, Genres, Directors (creators for TV), Cast (top 10), Runtime (minutes, per episode for TV), Countries, Languages, Original Language, Studios, Release Date, TMDB Rating, TMDB Votes, Popularity, Budget, Revenue, Poster URL, Overview. Multi-value fields are separated by `; `. A film TMDB cannot match keeps its row with these columns empty.
 
 Join `films` to `watched`, `ratings`, `watchlist`, and `likes/films` on `Letterboxd URI`, and to `lists/*` on `URL`. Join it to `diary` and `reviews` on `Name` + `Year`: their URIs point at your diary entry, not the film.
 

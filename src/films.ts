@@ -3,8 +3,11 @@ import type { Dataset } from "./data.ts";
 
 const API = "https://api.themoviedb.org/3";
 const POSTER = "https://image.tmdb.org/t/p/w500";
-const CONCURRENCY = 8;
-const CACHE_VERSION = 1;
+// TMDB allows about 40 requests a second; 16 in flight measured near that ceiling without 429s.
+const CONCURRENCY = 16;
+// Stay under the 60 s tool-call timeout of common MCP clients; the cache lets the next sync resume.
+const TIME_BUDGET_MS = 40_000;
+const CACHE_VERSION = 3;
 const CAST_SIZE = 10;
 const FILM_LINK_DATASETS = new Set(["watched", "watchlist", "ratings", "likes/films"]);
 
@@ -91,20 +94,22 @@ function tmdbClient(key: string): Get {
   };
 }
 
+const normalizeTitle = (title = "") => title.normalize("NFKD").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+const releaseYear = (r: any) => Number((r.release_date ?? r.first_air_date ?? "").slice(0, 4));
+
+// Letterboxd's year is the earliest release, often a festival premiere a year before TMDB's date,
+// so accept a year either side. Same-titled obscure films and shows are common: the most-voted wins.
 async function findOnTmdb(get: Get, ref: FilmRef): Promise<{ type: "movie" | "tv"; id: number } | undefined> {
-  const year = (param: string) => (ref.year ? { [param]: ref.year } : {});
-  const searches = [
-    { type: "movie", title: "title", params: year("primary_release_year") },
-    { type: "movie", title: "title", params: year("year") },
-    { type: "tv", title: "name", params: year("first_air_date_year") },
-  ] as const;
-  const wanted = ref.name.toLowerCase();
-  for (const { type, title, params } of searches) {
-    const { results } = await get(`/search/${type}`, { query: ref.name, ...params });
-    const hit = results.find((r: any) => r[title]?.toLowerCase() === wanted) ?? results[0];
-    if (hit) return { type, id: hit.id };
-  }
-  return undefined;
+  const title = normalizeTitle(ref.name);
+  const year = Number(ref.year);
+  const { results } = await get("/search/multi", { query: ref.name });
+  const best = results
+    .filter((r: any) => r.media_type === "movie" || r.media_type === "tv")
+    .filter((r: any) => normalizeTitle(r.title ?? r.name) === title && (!year || Math.abs(releaseYear(r) - year) <= 1))
+    .sort((a: any, b: any) => b.vote_count - a.vote_count)[0];
+  if (best) return { type: best.media_type, id: best.id };
+  const { results: movies } = await get("/search/movie", { query: ref.name, ...(ref.year ? { year: ref.year } : {}) });
+  return movies[0] ? { type: "movie", id: movies[0].id } : undefined;
 }
 
 const names = (items: { name: string }[] | undefined) => (items ?? []).map((i) => i.name);
@@ -140,7 +145,7 @@ async function details(get: Get, type: "movie" | "tv", id: number): Promise<Film
         ...shared,
         imdbId: d.external_ids?.imdb_id ?? "",
         directors: names(d.created_by),
-        runtime: d.episode_run_time?.[0] ?? null,
+        runtime: d.episode_run_time?.[0] ?? d.last_episode_to_air?.runtime ?? null,
         releaseDate: d.first_air_date ?? "",
         budget: null,
         revenue: null,
@@ -156,10 +161,10 @@ function readCache(path: string): Cache {
   }
 }
 
-async function forEachLimit<T>(items: T[], limit: number, fn: (item: T) => Promise<void>): Promise<void> {
+async function forEachLimit<T>(items: T[], limit: number, deadline: number, fn: (item: T) => Promise<void>): Promise<void> {
   let next = 0;
   const worker = async () => {
-    while (next < items.length) await fn(items[next++]);
+    while (next < items.length && Date.now() < deadline) await fn(items[next++]);
   };
   await Promise.all(Array.from({ length: Math.min(limit, items.length) }, worker));
 }
@@ -171,7 +176,9 @@ export async function enrichFilms(
   datasets: Dataset[],
   key: string,
   cachePath: string,
-): Promise<{ csv: string; matched: number; total: number }> {
+  budgetMs = TIME_BUDGET_MS,
+): Promise<{ csv: string; matched: number; total: number; pending: number }> {
+  const deadline = Date.now() + budgetMs;
   const refs = filmRefs(datasets);
   const cache = readCache(cachePath);
   const get = tmdbClient(key);
@@ -179,6 +186,7 @@ export async function enrichFilms(
     await forEachLimit(
       refs.filter((r) => !(r.uri in cache)),
       CONCURRENCY,
+      deadline,
       async (ref) => {
         const hit = await findOnTmdb(get, ref);
         cache[ref.uri] = hit ? await details(get, hit.type, hit.id) : null;
@@ -196,5 +204,6 @@ export async function enrichFilms(
     csv: [header.map(cell).join(","), ...lines].join("\r\n") + "\r\n",
     matched: refs.filter((r) => cache[r.uri]).length,
     total: refs.length,
+    pending: refs.filter((r) => !(r.uri in cache)).length,
   };
 }
