@@ -116,7 +116,7 @@ function introSlide() {
 }
 
 function entriesSlide() {
-  const nodes = [rise(el("div", "kicker", "This year you logged")), rise(counter(D.entries, 86, 46)), rise(el("div", "big", D.entries === 1 ? "film" : "films", { "font-size": u(13) }))];
+  const nodes = [rise(el("div", "kicker", "This year you watched")), rise(counter(D.films, 86, 46)), rise(el("div", "big", D.films === 1 ? "film" : "films", { "font-size": u(13) }))];
   const hours = D.minutes == null ? 0 : Math.round(D.minutes / 60);
   if (hours >= 1) nodes.push(rise(el("p", "sub", "That's " + plural(hours, "hour", "hours") + " in the dark.")));
   const lines = [];
