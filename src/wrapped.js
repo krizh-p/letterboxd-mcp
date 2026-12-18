@@ -2,6 +2,7 @@
 const D = JSON.parse(document.getElementById("data").textContent);
 const REDUCED = matchMedia("(prefers-reduced-motion: reduce)").matches;
 const DURATION = 6000;
+const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
 const card = document.getElementById("card");
 const barsEl = document.getElementById("bars");
@@ -121,7 +122,6 @@ function entriesSlide() {
   if (hours >= 1) nodes.push(rise(el("p", "sub", "That's " + plural(hours, "hour", "hours") + " in the dark.")));
   const lines = [];
   if (D.rewatches) lines.push(plural(D.rewatches, "rewatch", "rewatches"));
-  if (D.reviews) lines.push(plural(D.reviews, "review", "reviews"));
   if (lines.length) nodes.push(rise(el("p", "small dim", lines.join(" · "))));
   if (D.entries > 1 && D.firstFilm && D.lastFilm) {
     nodes.push(rise(el("p", "small dim", "Opened with " + D.firstFilm.name + ". Closed with " + D.lastFilm.name + ".")));
@@ -137,6 +137,34 @@ function monthsSlide() {
   c.setAttribute("aria-label", "Films per month: " + MONTHS.map((m, i) => m + " " + D.perMonth[i]).join(", "));
   nodes.push(c);
   return { theme: ["#00444d", "#ff8a1f"], nodes };
+}
+
+function habitsSlide() {
+  const top = D.perWeekday.indexOf(Math.max(...D.perWeekday));
+  const nodes = [rise(el("div", "kicker", "Your film night")), rise(big(WEEKDAYS[top] + "s", 86, 22)), rise(el("p", "sub", plural(D.perWeekday[top], "film", "films") + " on " + WEEKDAYS[top] + "s."))];
+  if (D.longestStreak >= 3) nodes.push(rise(el("p", "small dim", "Longest streak: " + D.longestStreak + " days in a row.")));
+  const c = chart(D.perWeekday, WEEKDAYS.map((d) => d[0]), 30);
+  c.setAttribute("role", "img");
+  c.setAttribute("aria-label", "Films per weekday: " + WEEKDAYS.map((d, i) => d + " " + D.perWeekday[i]).join(", "));
+  nodes.push(c);
+  return { theme: ["#0f3d2e", "#ffb3d9"], nodes };
+}
+
+function decadeSlide() {
+  const nodes = [rise(el("div", "kicker", "The decade you lived in")), rise(big(D.topDecade.name, 86, 34)), rise(el("p", "sub", plural(D.topDecade.count, "film", "films") + " from the " + D.topDecade.name + "."))];
+  if (D.oldestFilm) nodes.push(rise(el("p", "small dim", "Furthest back: " + D.oldestFilm.name + " (" + D.oldestFilm.year + ").")));
+  return { theme: ["#ff5a36", "#14002e"], nodes };
+}
+
+function loveSlide() {
+  const nodes = [rise(el("div", "kicker", "Straight from the heart"))];
+  if (D.liked) nodes.push(rise(counter(D.liked, 86, 46)), rise(el("p", "sub", (D.liked === 1 ? "film" : "films") + " you hearted.")));
+  else nodes.push(rise(counter(D.reviews, 86, 46)), rise(el("p", "sub", (D.reviews === 1 ? "review" : "reviews") + " written.")));
+  const lines = [];
+  if (D.liked && D.reviews) lines.push("You wrote " + plural(D.reviews, "review", "reviews") + ".");
+  if (D.longestReview) lines.push("The longest, " + plural(D.longestReview.words, "word", "words") + ", was about " + D.longestReview.name + ".");
+  if (lines.length) nodes.push(rise(el("p", "small dim", lines.join(" "))));
+  return { theme: ["#e4dcff", "#4b00c2"], nodes };
 }
 
 function genresSlide() {
@@ -201,6 +229,7 @@ function summarySlide() {
   const hours = D.minutes == null ? 0 : Math.round(D.minutes / 60);
   const stats = [];
   if (D.topGenres.length) stats.push(["Top genre", D.topGenres[0].name]);
+  else if (D.topDecade) stats.push(["Top decade", D.topDecade.name]);
   stats.push(["Films", D.films.toLocaleString("en-US")]);
   if (hours >= 1) stats.push(["Hours", hours.toLocaleString("en-US")]);
   if (D.averageRating != null) stats.push(["Avg rating", D.averageRating.toFixed(1)]);
@@ -233,10 +262,13 @@ const slides = [
   introSlide,
   entriesSlide,
   monthsSlide,
+  habitsSlide,
+  D.topDecade && decadeSlide,
   ranked(D.topGenres) && genresSlide,
   ranked(D.topDirectors) && listSlide("Directors you kept coming back to", D.topDirectors, ["#1d2fe0", "#ffe94d"]),
   ranked(D.topActors) && listSlide("Faces you saw the most", D.topActors, ["#4a0d2a", "#6bffcf"]),
   D.averageRating != null && ratingSlide,
+  (D.liked > 0 || D.reviews > 0) && loveSlide,
   D.topRated.length > 0 && topRatedSlide,
   summarySlide,
 ].filter(Boolean);

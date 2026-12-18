@@ -156,7 +156,7 @@ if (cmd === "login") {
     "wrapped",
     {
       description:
-        "Call this when the user asks for their wrapped, year in review, or year in film. Builds a Spotify-Wrapped-style story page (entries, hours, busiest month, top genres, directors, actors, rating personality, top rated films, share card) from the local export and writes it to an HTML file. Run `sync` first so the export is current. Give the user the returned `path` or `url` to open in a browser; the stats are also returned. Genres, hours, directors, actors, and posters need the `films` dataset, which needs TMDB_API_KEY set at sync time (see README); without it those slides are left out.",
+        "Call this when the user asks for their wrapped, year in review, or year in film. Builds a Spotify-Wrapped-style story page (entries, hours, busiest month, film night, favourite decade, top genres, directors, actors, rating personality, likes and reviews, top rated films, share card) from the local export and writes it to an HTML file. Run `sync` first so the export is current. Give the user the returned `path` or `url` to open in a browser; the stats are also returned. Genres, hours, directors, actors, and posters need the `films` dataset, which needs TMDB_API_KEY set at sync time (see README); without it those slides are left out.",
       inputSchema: {
         year: z.number().int().optional().describe("Calendar year to wrap. Defaults to the year of the latest diary watch."),
       },

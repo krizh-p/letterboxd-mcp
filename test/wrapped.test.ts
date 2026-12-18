@@ -86,3 +86,22 @@ test("renderWrapped keeps film names from breaking out of the data block", () =>
   const block = html.match(/<script type="application\/json" id="data">(.*?)<\/script>/s)?.[1] ?? "";
   assert.equal(JSON.parse(block).topRated[0].name, evil);
 });
+
+test("wrap reads decade, weekday, streak, likes, and longest review from the export alone", () => {
+  const likes = dataset("likes/films", [
+    { Date: "2026-01-05", Name: "Alien", Year: "1979" },
+    { Date: "2025-06-01", Name: "Heat", Year: "1995" },
+  ]);
+  const written = dataset("reviews", [
+    { Date: "2026-01-06", Name: "Alien", Year: "1979", Review: "Perfect.", "Watched Date": "2026-01-05" },
+    { Date: "2026-02-12", Name: "Ran", Year: "1985", Review: "Lear, but with horses and fire.", "Watched Date": "2026-02-11" },
+  ]);
+  const w = wrap([diary, likes, written], 2026);
+  assert.deepEqual(w.topDecade, { name: "1970s", count: 1 });
+  assert.equal(w.oldestFilm?.name, "Alien");
+  // 2026-01-05 Monday, 2026-02-10 Tuesday, 2026-02-11 Wednesday, 2026-03-01 Sunday.
+  assert.deepEqual(w.perWeekday, [1, 1, 1, 0, 0, 0, 1]);
+  assert.equal(w.longestStreak, 2);
+  assert.equal(w.liked, 1);
+  assert.deepEqual(w.longestReview, { name: "Ran", words: 6 });
+});

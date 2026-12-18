@@ -20,6 +20,12 @@ export type Wrapped = {
   topActors: Ranked[];
   firstFilm: FilmCard | null;
   lastFilm: FilmCard | null;
+  topDecade: Ranked | null;
+  oldestFilm: FilmCard | null;
+  perWeekday: number[];
+  longestStreak: number;
+  liked: number;
+  longestReview: { name: string; words: number } | null;
 };
 
 type Row = Record<string, string>;
@@ -29,6 +35,19 @@ const dateOf = (r: Row) => r["Watched Date"] || r.Date || "";
 const yearOf = (r: Row) => Number(dateOf(r).slice(0, 4));
 const filmKey = (r: Row) => `${r.Name} (${r.Year})`;
 const split = (s: string | undefined) => (s ? s.split("; ").filter(Boolean) : []);
+const dayNumber = (date: string) => Date.UTC(Number(date.slice(0, 4)), Number(date.slice(5, 7)) - 1, Number(date.slice(8, 10))) / 86_400_000;
+const wordCount = (text = "") => text.split(/\s+/).filter(Boolean).length;
+
+function longestStreak(dates: string[]): number {
+  const days = [...new Set(dates.map(dayNumber))].sort((a, b) => a - b);
+  let best = 0;
+  let run = 0;
+  days.forEach((day, i) => {
+    run = i > 0 && day - days[i - 1] === 1 ? run + 1 : 1;
+    best = Math.max(best, run);
+  });
+  return best;
+}
 
 function rank(values: string[], n: number): Ranked[] {
   const counts = new Map<string, number>();
@@ -58,11 +77,13 @@ export function wrap(datasets: Dataset[], year: number): Wrapped {
   const metaOf = (e: Row) => meta?.get(filmKey(e));
 
   const perMonth = Array<number>(12).fill(0);
+  const perWeekday = Array<number>(7).fill(0);
   const ratingCounts = Array<number>(10).fill(0);
   const ratings: number[] = [];
   let minutes = 0;
   for (const e of entries) {
     perMonth[Number(dateOf(e).slice(5, 7)) - 1]++;
+    perWeekday[(new Date(dayNumber(dateOf(e)) * 86_400_000).getUTCDay() + 6) % 7]++;
     minutes += Number(metaOf(e)?.Runtime) || 0;
     if (e.Rating) {
       const rating = Number(e.Rating);
@@ -85,13 +106,18 @@ export function wrap(datasets: Dataset[], year: number): Wrapped {
     .slice(0, 5)
     .map(card);
 
+  const yearReviews = (rowsOf(datasets, "reviews") ?? []).filter((r) => yearOf(r) === year);
+  const longest = yearReviews.toSorted((a, b) => wordCount(b.Review) - wordCount(a.Review))[0];
+  const released = entries.filter((e) => Number(e.Year));
+  const oldest = released.toSorted((a, b) => Number(a.Year) - Number(b.Year))[0];
+
   return {
     year,
     username: rowsOf(datasets, "profile")?.[0]?.Username ?? "",
     entries: entries.length,
     films: new Set(entries.map(filmKey)).size,
     rewatches: entries.filter((e) => e.Rewatch === "Yes").length,
-    reviews: (rowsOf(datasets, "reviews") ?? []).filter((r) => yearOf(r) === year).length,
+    reviews: yearReviews.length,
     minutes: meta ? minutes : null,
     perMonth,
     averageRating: ratings.length ? Math.round((ratings.reduce((a, b) => a + b, 0) / ratings.length) * 100) / 100 : null,
@@ -102,6 +128,12 @@ export function wrap(datasets: Dataset[], year: number): Wrapped {
     topActors: rank(entries.flatMap((e) => split(metaOf(e)?.Cast)), 5),
     firstFilm: byDate.length ? card(byDate[0]) : null,
     lastFilm: byDate.length ? card(byDate[byDate.length - 1]) : null,
+    topDecade: rank(released.map((e) => `${Math.floor(Number(e.Year) / 10) * 10}s`), 1)[0] ?? null,
+    oldestFilm: oldest ? card(oldest) : null,
+    perWeekday,
+    longestStreak: longestStreak(entries.map(dateOf)),
+    liked: (rowsOf(datasets, "likes/films") ?? []).filter((r) => yearOf(r) === year).length,
+    longestReview: longest && wordCount(longest.Review) ? { name: longest.Name, words: wordCount(longest.Review) } : null,
   };
 }
 
