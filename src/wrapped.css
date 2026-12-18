@@ -131,6 +131,8 @@ body {
 .rank { font-family: var(--display); font-size: calc(var(--u) * 6); }
 .rname { font-size: calc(var(--u) * 5.6); font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; overflow-wrap: anywhere; }
 .rcount { font-family: var(--display); font-size: calc(var(--u) * 5); }
+.rnote { grid-column: 2 / 4; margin-top: calc(var(--u) * 0.6); }
+.row.hot .rank, .row.hot .rname, .row.hot .rcount { font-size: calc(var(--u) * 7.4); }
 .meter { grid-column: 2 / 4; margin-top: calc(var(--u) * 1.6); height: calc(var(--u) * 1.2); border-radius: 4px; background: color-mix(in srgb, var(--fg) 20%, transparent); overflow: hidden; }
 .meter i { display: block; height: 100%; border-radius: 4px; background: var(--fg); transform-origin: left; animation: growx 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; animation-delay: calc(var(--i, 0) * 90ms + 300ms); }
 

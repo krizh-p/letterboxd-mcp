@@ -83,12 +83,14 @@ function chart(values, labels, height) {
   return wrap;
 }
 
+// Items are { name, count }, plus optional label (replaces the count text), note (a line under the name), and hot (emphasised row).
 function rows(items, startRank) {
-  const max = Math.max(...items.map((x) => x.count));
+  const max = Math.max(...items.map((x) => x.count)) || 1;
   const list = el("div", "rows");
   items.forEach((x, i) => {
-    const row = rise(el("div", "row"));
-    row.append(el("span", "rank dim", String(startRank + i)), el("span", "rname", x.name), el("span", "rcount", String(x.count)));
+    const row = rise(el("div", x.hot ? "row hot" : "row"));
+    row.append(el("span", "rank dim", String(startRank + i)), el("span", "rname", x.name), el("span", "rcount", x.label ?? String(x.count)));
+    if (x.note) row.append(el("span", "rnote small dim", x.note));
     const meter = el("div", "meter");
     meter.append(el("i", null, null, { width: (x.count / max) * 100 + "%" }));
     row.append(meter);
@@ -217,6 +219,52 @@ function topRatedSlide() {
   return { theme: ["#ff3d8b", "#0a1030"], nodes: [rise(el("div", "kicker", "Your highest rated")), list] };
 }
 
+// Friends' feeds hold only their latest diary entries, so these slides say "lately", never "this year".
+function crewSlide() {
+  const friends = D.friends.slice(0, 5);
+  const items = friends.map((f, i) => {
+    const share = Math.round((f.seen / f.recent) * 100);
+    return { name: "@" + f.username, count: share, label: share + "%", note: "seen " + f.seen + " of their last " + f.recent, hot: i === 0 };
+  });
+  const top = friends[0];
+  const line = top.seen > 0 ? "You and @" + top.username + " are the most in sync." : "Nothing overlaps lately. Time to compare notes.";
+  return { theme: ["#00b3a4", "#10243e"], nodes: [rise(el("div", "kicker", "Your crew, lately")), rise(el("p", "sub", line)), rows(items, 1)] };
+}
+
+const starText = (n) => "★" + n;
+
+function hotTakeSlide() {
+  const t = D.hotTake;
+  const row = rise(el("div", "film"));
+  const meta = el("div", "meta");
+  meta.append(el("div", "title", t.name), el("div", "when dim", t.year));
+  row.append(poster(t, 24, 36, true), meta);
+  return {
+    theme: ["#7a0019", "#ffd23f"],
+    nodes: [
+      rise(el("div", "kicker", "Hot take")),
+      row,
+      rise(counter(Math.abs(t.yours - t.theirs), 86, 30, 1)),
+      rise(el("p", "sub", "stars apart.")),
+      rise(el("p", "small", "You: " + starText(t.yours) + "  ·  @" + t.friend + ": " + starText(t.theirs))),
+      rise(el("p", "small dim", "From their recent diary.")),
+    ],
+  };
+}
+
+function radarSlide() {
+  const list = el("div", "rows");
+  D.radar.forEach((f) => {
+    const row = rise(el("div", "film"));
+    const meta = el("div", "meta");
+    meta.append(el("div", "title", f.name), el("div", "when dim", f.friends.map((n) => "@" + n).join(", ")));
+    row.append(poster(f, 14, 21, true), meta);
+    list.append(row);
+  });
+  list.style.setProperty("gap", u(3.2));
+  return { theme: ["#06283d", "#ffb4a2"], nodes: [rise(el("div", "kicker", "On your friends' radar")), rise(el("p", "small dim", "Logged recently by friends. Not yet by you.")), list] };
+}
+
 function summarySlide() {
   const left = el("div", "panel");
   left.append(rise(el("div", "kicker", "Top films")));
@@ -270,6 +318,9 @@ const slides = [
   D.averageRating != null && ratingSlide,
   (D.liked > 0 || D.reviews > 0) && loveSlide,
   D.topRated.length > 0 && topRatedSlide,
+  D.friends.length > 0 && crewSlide,
+  D.hotTake && hotTakeSlide,
+  D.radar.length > 0 && radarSlide,
   summarySlide,
 ].filter(Boolean);
 
