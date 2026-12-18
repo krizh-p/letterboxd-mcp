@@ -32,8 +32,17 @@ function toDataset(path: string, text: string): Dataset {
 }
 
 function csvEntries(zip: Uint8Array): [string, Uint8Array][] {
-  const files = unzipSync(zip, { filter: (f) => f.name.endsWith(".csv") && !f.name.includes("..") });
-  return Object.entries(files).filter(([n]) => !n.startsWith("__MACOSX/"));
+  let files: Record<string, Uint8Array>;
+  try {
+    files = unzipSync(zip, { filter: (f) => f.name.endsWith(".csv") && !f.name.includes("..") });
+  } catch {
+    throw new Error("That file is not a readable ZIP.");
+  }
+  const entries = Object.entries(files).filter(([n]) => !n.startsWith("__MACOSX/"));
+  if (!entries.some(([n]) => n === "diary.csv" || n === "watched.csv")) {
+    throw new Error("That ZIP is not a Letterboxd export: it has no diary.csv or watched.csv at its top level.");
+  }
+  return entries;
 }
 
 export function unpackExport(zip: Uint8Array): Dataset[] {
@@ -60,7 +69,7 @@ export function loadDatasets(dir: string): Dataset[] {
   try {
     files = readdirSync(dir, { recursive: true, encoding: "utf8" });
   } catch {
-    throw new Error("No local export found. Call the `sync` tool first.");
+    throw new Error("No local export found. Call the `sync` or `import_export` tool first.");
   }
   cache = files
     .filter((f) => f.endsWith(".csv"))

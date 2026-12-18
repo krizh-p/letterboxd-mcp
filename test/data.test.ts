@@ -23,3 +23,9 @@ test("unpackExport parses BOM, quoted multi-line fields, and nested lists", () =
   assert.equal(byName["lists/my-list"].rows.length, 2);
   assert.equal(byName["lists/my-list"].rows[1].Name, "Alien");
 });
+
+test("unpackExport rejects bytes that are not a ZIP and ZIPs that are not an export", () => {
+  assert.throws(() => unpackExport(strToU8("not a zip")), /not a readable ZIP/);
+  assert.throws(() => unpackExport(zipSync({ "notes.csv": strToU8("a,b\n1,2\n") })), /not a Letterboxd export/);
+  assert.equal(unpackExport(zipSync({ "watched.csv": strToU8("Date,Name,Year\n2024-01-01,Heat,1995\n") })).length, 1);
+});

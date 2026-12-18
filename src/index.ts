@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
@@ -39,21 +39,36 @@ function filmsSummary({ matched, total, pending }: { matched: number; total: num
   return pending ? `${done} ${pending} films not looked up yet (TMDB rate limit); call sync again to continue.` : done;
 }
 
-async function filmsCsv(zip: Uint8Array): Promise<{ extra: Record<string, string>; filmsNote: string }> {
+async function filmsCsv(datasets: Dataset[]): Promise<{ extra: Record<string, string>; filmsNote: string }> {
   const key = tmdbKey();
   if (!key) return { extra: {}, filmsNote: `films dataset skipped: set TMDB_API_KEY in ${ENV_FILE} (see README).` };
   try {
-    const films = await enrichFilms(unpackExport(zip), key, join(HOME, "tmdb-cache.json"));
+    const films = await enrichFilms(datasets, key, join(HOME, "tmdb-cache.json"));
     return { extra: { "films.csv": films.csv }, filmsNote: filmsSummary(films) };
   } catch (e) {
     return { extra: {}, filmsNote: `films dataset skipped: ${e instanceof Error ? e.message : String(e)}` };
   }
 }
 
-async function sync(): Promise<{ datasets: Dataset[]; filmsNote: string }> {
-  const zip = readFileSync(await downloadExport());
-  const { extra, filmsNote } = await filmsCsv(zip);
+// Shared by `sync` (downloaded export) and `import_export` (export the user downloaded themselves).
+async function ingest(zip: Uint8Array): Promise<{ datasets: Dataset[]; filmsNote: string }> {
+  const { extra, filmsNote } = await filmsCsv(unpackExport(zip));
   return { datasets: writeExport(zip, EXPORT_DIR, extra), filmsNote };
+}
+
+async function sync() {
+  return ingest(readFileSync(await downloadExport()));
+}
+
+async function importExport(path: string) {
+  if (!isAbsolute(path) || !/\.zip$/i.test(path)) throw new Error(`Give the absolute path to the export .zip, got "${path}".`);
+  let zip: Uint8Array;
+  try {
+    zip = readFileSync(path);
+  } catch (e) {
+    throw new Error(`Cannot read ${path}: ${e instanceof Error ? e.message : String(e)}`);
+  }
+  return ingest(zip);
 }
 
 function makeWrapped(year?: number) {
@@ -90,6 +105,11 @@ if (cmd === "login") {
   const { datasets, filmsNote } = await sync();
   for (const d of datasets) console.log(`${d.name}\t${d.rows.length} rows`);
   console.log(filmsNote);
+} else if (cmd === "import") {
+  if (!process.argv[3]) throw new Error("Usage: npm run import <path to export.zip>");
+  const { datasets, filmsNote } = await importExport(resolve(process.argv[3]));
+  for (const d of datasets) console.log(`${d.name}\t${d.rows.length} rows`);
+  console.log(filmsNote);
 } else if (cmd === "wrapped") {
   console.log(makeWrapped(process.argv[3] ? Number(process.argv[3]) : undefined).path);
 } else {
@@ -99,7 +119,7 @@ if (cmd === "login") {
     "login",
     {
       description:
-        "Step 1, once (or when `sync` says not signed in). Opens a normal Chrome window on Letterboxd's sign-in page and returns immediately. Tell the user to sign in and then CLOSE the window, which saves the session; then call `sync`.",
+        "One of two ways to get the user's data (the other is `import_export`, which needs no Chrome or sign-in). Step 1 of the Chrome route, once (or when `sync` says not signed in). Opens a normal Chrome window on Letterboxd's sign-in page and returns immediately. Tell the user to sign in and then CLOSE the window, which saves the session; then call `sync`.",
     },
     () =>
       tool(() => {
@@ -112,7 +132,7 @@ if (cmd === "login") {
     "sync",
     {
       description:
-        "Step 2, and again whenever fresh data is wanted. Requires `login` first. Briefly opens Chrome, downloads the user's official Letterboxd data export (diary, ratings, reviews, watched, watchlist, lists, likes), and replaces the local copy. If TMDB_API_KEY is set, also builds a `films` dataset with TMDB metadata per film (genres, directors, cast, runtime, countries, languages, studios, release date, TMDB rating and votes, poster URL, overview, IMDb ID); `filmsNote` reports the match count or why it was skipped. Returns each dataset's name, row count, columns and CSV file path. Agents that can read files may load those CSV paths directly (pandas, DuckDB, etc.). Film metadata: this product uses the TMDB API but is not endorsed or certified by TMDB.",
+        "One of two ways to get the user's data (the other is `import_export`, which needs no Chrome or sign-in). Step 2 of the Chrome route, and again whenever fresh data is wanted. Requires `login` first. Briefly opens Chrome, downloads the user's official Letterboxd data export (diary, ratings, reviews, watched, watchlist, lists, likes), and replaces the local copy. If TMDB_API_KEY is set, also builds a `films` dataset with TMDB metadata per film (genres, directors, cast, runtime, countries, languages, studios, release date, TMDB rating and votes, poster URL, overview, IMDb ID); `filmsNote` reports the match count or why it was skipped. Returns each dataset's name, row count, columns and CSV file path. Agents that can read files may load those CSV paths directly (pandas, DuckDB, etc.). Film metadata: this product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
     () =>
       tool(async () => {
@@ -122,10 +142,24 @@ if (cmd === "login") {
   );
 
   server.registerTool(
+    "import_export",
+    {
+      description:
+        "One of two ways to get the user's data (the other is `login` then `sync`). Needs no Chrome or sign-in: the user downloads their export ZIP from Letterboxd (Settings > Data > Export your data), and you pass its absolute path. Replaces the local copy exactly as `sync` does, including the `films` TMDB step when TMDB_API_KEY is set, and returns each dataset's name, row count, columns and CSV file path plus `filmsNote`. Rejects a path that is not a readable .zip, and a ZIP that is not a Letterboxd export.",
+      inputSchema: { path: z.string().describe("Absolute path to the export .zip") },
+    },
+    ({ path }) =>
+      tool(async () => {
+        const { datasets, filmsNote } = await importExport(path);
+        return { ...summarize(datasets), filmsNote };
+      }),
+  );
+
+  server.registerTool(
     "list_datasets",
     {
       description:
-        "Lists the datasets in the local export (name, row count, columns, CSV path) without opening a browser. Errors if `sync` has never been run.",
+        "Lists the datasets in the local export (name, row count, columns, CSV path) without opening a browser. Errors if neither `sync` nor `import_export` has been run.",
     },
     () => tool(() => summarize(loadDatasets(EXPORT_DIR))),
   );

@@ -66,7 +66,7 @@ export function diaryYears(datasets: Dataset[]): number[] {
 
 export function latestYear(datasets: Dataset[]): number {
   const years = diaryYears(datasets);
-  if (!years.length) throw new Error("The diary has no entries. Call the `sync` tool first.");
+  if (!years.length) throw new Error("The diary has no entries. Call the `sync` or `import_export` tool first.");
   return years[years.length - 1];
 }
 
