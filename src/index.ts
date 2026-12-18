@@ -6,7 +6,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
 import { EXPORT_DIR, HOME, downloadExport, openSignIn, signedInAs } from "./browser.ts";
-import { loadDatasets, unpackExport, writeExport, type Dataset } from "./data.ts";
+import { loadDatasets, unpackExport, writeExport, writeImportCsv, type Dataset } from "./data.ts";
 import { enrichFilms } from "./films.ts";
 import { fetchActivity } from "./rss.ts";
 import { diaryYears, latestYear, renderWrapped, wrap } from "./wrapped.ts";
@@ -211,6 +211,28 @@ if (cmd === "login") {
       },
     },
     ({ username }) => tool(() => recentActivity(username)),
+  );
+
+  server.registerTool(
+    "write_import_csv",
+    {
+      description:
+        "Writes a CSV of films to ~/.letterboxd-mcp/imports/<name>.csv (name is lowercased and slugged) in the format Letterboxd's importer accepts. The user uploads it at https://letterboxd.com/import/ to add the films to a list or watchlist; Letterboxd has no API to do that for you. Prefer passing `tmdbId` (the `TMDB ID` column of the `films` dataset) for exact matches; otherwise Letterboxd matches on title and year. Refuses to replace an existing file unless `overwrite` is true. Returns { path, rows }.",
+      inputSchema: {
+        name: z.string().describe("File name, e.g. \"friends-radar\""),
+        films: z
+          .array(
+            z.object({
+              title: z.string().min(1),
+              year: z.number().int().optional(),
+              tmdbId: z.number().int().positive().optional().describe("TMDB movie ID, for an exact match"),
+            }),
+          )
+          .describe("Films to put in the file"),
+        overwrite: z.boolean().optional().describe("Replace the file if it already exists"),
+      },
+    },
+    ({ name, films, overwrite }) => tool(() => writeImportCsv(join(HOME, "imports"), name, films, overwrite)),
   );
 
   server.registerTool(

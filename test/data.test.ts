@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { strToU8, zipSync } from "fflate";
-import { unpackExport } from "../src/data.ts";
+import { importCsv, unpackExport, writeImportCsv } from "../src/data.ts";
 
 test("unpackExport parses BOM, quoted multi-line fields, and nested lists", () => {
   const zip = zipSync({
@@ -28,4 +31,31 @@ test("unpackExport rejects bytes that are not a ZIP and ZIPs that are not an exp
   assert.throws(() => unpackExport(strToU8("not a zip")), /not a readable ZIP/);
   assert.throws(() => unpackExport(zipSync({ "notes.csv": strToU8("a,b\n1,2\n") })), /not a Letterboxd export/);
   assert.equal(unpackExport(zipSync({ "watched.csv": strToU8("Date,Name,Year\n2024-01-01,Heat,1995\n") })).length, 1);
+});
+
+test("importCsv writes the Letterboxd header, quotes per RFC 4180, and ends rows with CRLF", () => {
+  const csv = importCsv([
+    { title: "Heat", year: 1995, tmdbId: 949 },
+    { title: 'Say "Anything", 1989', year: 1989 },
+    { title: "Untitled\nFilm" },
+  ]);
+  assert.equal(csv, 'Title,Year,tmdbID\r\nHeat,1995,949\r\n"Say ""Anything"", 1989",1989,\r\n"Untitled\nFilm",,\r\n');
+  assert.equal(importCsv([]), "Title,Year,tmdbID\r\n");
+});
+
+test("writeImportCsv slugs the name and refuses to overwrite unless asked", () => {
+  const dir = mkdtempSync(join(tmpdir(), "lbx-import-"));
+  try {
+    const first = writeImportCsv(dir, " Friends' Radar! ", [{ title: "Heat" }]);
+    assert.equal(first.path, join(dir, "friends-radar.csv"));
+    assert.equal(first.rows, 1);
+    assert.equal(readFileSync(first.path, "utf8"), "Title,Year,tmdbID\r\nHeat,,\r\n");
+    assert.throws(() => writeImportCsv(dir, "friends radar", [{ title: "Alien" }]), /already exists/);
+    assert.equal(readFileSync(first.path, "utf8"), "Title,Year,tmdbID\r\nHeat,,\r\n");
+    writeImportCsv(dir, "friends radar", [{ title: "Alien" }], true);
+    assert.equal(readFileSync(first.path, "utf8"), "Title,Year,tmdbID\r\nAlien,,\r\n");
+    assert.throws(() => writeImportCsv(dir, "!!!", []), /no letters or digits/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });

@@ -78,3 +78,31 @@ export function loadDatasets(dir: string): Dataset[] {
     .map((f) => toDataset(f, readFileSync(join(dir, f), "utf8")));
   return cache;
 }
+
+export type ImportFilm = { title: string; year?: number; tmdbId?: number };
+
+const csvField = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
+
+/** The CSV Letterboxd's importer reads: header `Title,Year,tmdbID`, RFC 4180 quoting, CRLF. */
+export function importCsv(films: ImportFilm[]): string {
+  const rows = films.map((f) => [f.title, f.year ?? "", f.tmdbId ?? ""].map((v) => csvField(String(v))).join(","));
+  return ["Title,Year,tmdbID", ...rows].map((line) => `${line}\r\n`).join("");
+}
+
+export function importSlug(name: string): string {
+  const slug = name.toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
+  if (!slug) throw new Error(`"${name}" has no letters or digits to name the file with.`);
+  return slug;
+}
+
+export function writeImportCsv(dir: string, name: string, films: ImportFilm[], overwrite = false): { path: string; rows: number } {
+  const path = join(dir, `${importSlug(name)}.csv`);
+  mkdirSync(dir, { recursive: true });
+  try {
+    writeFileSync(path, importCsv(films), { flag: overwrite ? "w" : "wx" });
+  } catch (e) {
+    if ((e as NodeJS.ErrnoException).code === "EEXIST") throw new Error(`${path} already exists. Pass overwrite: true to replace it.`);
+    throw e;
+  }
+  return { path, rows: films.length };
+}
