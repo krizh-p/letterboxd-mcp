@@ -42,6 +42,7 @@ Claude Desktop, Cursor, and others:
 - `sync`: download a fresh export and replace the local copy; returns each dataset's name, rows, columns, and CSV path.
 - `list_datasets`: the same summary from the local copy, no browser.
 - `get_dataset`: `{ name, offset?, limit? }` returns `{ name, total, offset, rows }`.
+- `wrapped`: `{ year? }` writes `~/.letterboxd-mcp/wrapped-<year>.html`, a story-style year in film, and returns its path, URL, and stats. Genres, hours, directors, actors, and posters need the TMDB `films` dataset.
 
 Flow: `login` once, `sync`, then `list_datasets` / `get_dataset`. Agents with file access can read the CSV paths directly.
 
@@ -77,4 +78,4 @@ Without a key, `sync` skips this step and says so. Film lookups never touch Lett
 
 TMDB is free for non-commercial use with attribution: this product uses the TMDB API but is not endorsed or certified by TMDB.
 
-`npm run sync` and `npm test` / `npm run check` are also available.
+`npm run sync`, `npm run wrapped [year]`, `npm test`, and `npm run check` are also available.
