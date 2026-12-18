@@ -9,7 +9,7 @@ import { EXPORT_DIR, HOME, downloadExport, openSignIn, signedInAs } from "./brow
 import { loadDatasets, unpackExport, writeExport, writeImportCsv, type Dataset } from "./data.ts";
 import { enrichFilms } from "./films.ts";
 import { fetchActivity } from "./rss.ts";
-import { diaryYears, latestYear, renderWrapped, wrap } from "./wrapped.ts";
+import { diaryYears, latestYear, renderWrapped, wrap, type FriendFeed } from "./wrapped.ts";
 
 function summarize(datasets: Dataset[]) {
   return {
@@ -23,6 +23,7 @@ function summarize(datasets: Dataset[]) {
   };
 }
 
+const MAX_FRIENDS = 10;
 const ENV_FILE = fileURLToPath(new URL("../.env", import.meta.url));
 
 // Read on every sync so editing .env needs no restart. A key in the MCP client's env wins.
@@ -86,16 +87,25 @@ async function recentActivity(username?: string) {
   return { username: name, activity: await fetchActivity(name) };
 }
 
-function makeWrapped(year?: number) {
+async function makeWrapped(year?: number, friends: string[] = []) {
+  const names = [...new Map(friends.map((f) => f.replace(/^@/, "")).map((f) => [f.toLowerCase(), f])).values()];
+  if (names.length > MAX_FRIENDS) throw new Error(`At most ${MAX_FRIENDS} friends, got ${names.length}.`);
   const datasets = loadDatasets(EXPORT_DIR);
   const y = year ?? latestYear(datasets);
-  const wrapped = wrap(datasets, y);
+  const results = await Promise.allSettled(names.map(fetchActivity));
+  const feeds: FriendFeed[] = [];
+  const friendErrors: { username: string; error: string }[] = [];
+  results.forEach((r, i) => {
+    if (r.status === "fulfilled") feeds.push({ username: names[i], activity: r.value });
+    else friendErrors.push({ username: names[i], error: r.reason instanceof Error ? r.reason.message : String(r.reason) });
+  });
+  const wrapped = wrap(datasets, y, feeds);
   if (!wrapped.entries) {
     throw new Error(`No diary entries watched in ${y}. Years with entries: ${diaryYears(datasets).join(", ") || "none"}.`);
   }
   const path = join(HOME, `wrapped-${y}.html`);
   writeFileSync(path, renderWrapped(wrapped));
-  return { path, url: pathToFileURL(path).href, ...wrapped };
+  return { path, url: pathToFileURL(path).href, ...wrapped, friendErrors };
 }
 
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
@@ -126,7 +136,11 @@ if (cmd === "login") {
   for (const d of datasets) console.log(`${d.name}\t${d.rows.length} rows`);
   console.log(filmsNote);
 } else if (cmd === "wrapped") {
-  console.log(makeWrapped(process.argv[3] ? Number(process.argv[3]) : undefined).path);
+  const args = process.argv.slice(3);
+  const year = /^\d{4}$/.test(args[0] ?? "") ? Number(args.shift()) : undefined;
+  const { path, friendErrors } = await makeWrapped(year, args);
+  console.log(path);
+  for (const e of friendErrors) console.error(`${e.username}: ${e.error}`);
 } else {
   const server = new McpServer({ name: "letterboxd", version: "0.1.0" });
 
@@ -239,12 +253,17 @@ if (cmd === "login") {
     "wrapped",
     {
       description:
-        "Call this when the user asks for their wrapped, year in review, or year in film. Builds a Spotify-Wrapped-style story page (entries, hours, busiest month, film night, favourite decade, top genres, directors, actors, rating personality, likes and reviews, top rated films, share card) from the local export and writes it to an HTML file. Run `sync` first so the export is current. Give the user the returned `path` or `url` to open in a browser; the stats are also returned. Genres, hours, directors, actors, and posters need the `films` dataset, which needs TMDB_API_KEY set at sync time (see README); without it those slides are left out.",
+        "Call this when the user asks for their wrapped, year in review, or year in film. Builds a Spotify-Wrapped-style story page (entries, hours, busiest month, film night, favourite decade, top genres, directors, actors, rating personality, likes and reviews, top rated films, share card) from the local export and writes it to an HTML file. Run `sync` or `import_export` first so the export is current. Pass `friends` (up to 10 Letterboxd usernames) to add 'you vs your friends' slides (how much of their recent watching you have seen, your biggest disagreement, what is on their radar) from their public RSS feeds, which hold only their latest 10 diary entries; a friend whose feed cannot be read is skipped and listed in `friendErrors`. Give the user the returned `path` or `url` to open in a browser; the stats are also returned. Genres, hours, directors, actors, and posters need the `films` dataset, which needs TMDB_API_KEY set at sync time (see README); without it those slides are left out.",
       inputSchema: {
         year: z.number().int().optional().describe("Calendar year to wrap. Defaults to the year of the latest diary watch."),
+        friends: z
+          .array(z.string())
+          .max(MAX_FRIENDS)
+          .optional()
+          .describe("Letterboxd usernames of friends (public profiles). Adds slides comparing you with what they logged lately."),
       },
     },
-    ({ year }) => tool(() => makeWrapped(year)),
+    ({ year, friends }) => tool(() => makeWrapped(year, friends)),
   );
 
   await server.connect(new StdioServerTransport());
