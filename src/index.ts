@@ -3,7 +3,7 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { EXPORT_DIR, downloadExport, login } from "./browser.ts";
+import { EXPORT_DIR, downloadExport, openSignIn, signedInAs } from "./browser.ts";
 import { loadDatasets, writeExport, type Dataset } from "./data.ts";
 
 function summarize(datasets: Dataset[]) {
@@ -36,7 +36,11 @@ async function tool(fn: () => unknown | Promise<unknown>) {
 const cmd = process.argv[2];
 
 if (cmd === "login") {
-  console.log(`Signed in as ${await login()}`);
+  console.log("Sign in to Letterboxd in the Chrome window, then close it.");
+  await openSignIn();
+  const user = await signedInAs();
+  console.log(user ? `Signed in as ${user}` : "Not signed in. Run `npm run login` again.");
+  process.exitCode = user ? 0 : 1;
 } else if (cmd === "sync") {
   for (const d of await sync()) console.log(`${d.name}\t${d.rows.length} rows`);
 } else {
@@ -46,9 +50,13 @@ if (cmd === "login") {
     "login",
     {
       description:
-        "Step 1, once. Opens a visible Chrome window on letterboxd.com for the user to sign in (Cloudflare blocks headless access, so a window is required). Waits up to 5 minutes; the session is saved, so later calls return immediately. Returns the username.",
+        "Step 1, once (or when `sync` says not signed in). Opens a normal Chrome window on Letterboxd's sign-in page and returns immediately. Tell the user to sign in and then CLOSE the window, which saves the session; then call `sync`.",
     },
-    () => tool(async () => `Signed in as ${await login()}`),
+    () =>
+      tool(() => {
+        openSignIn().catch(() => {});
+        return "Opened Chrome on the Letterboxd sign-in page. Ask the user to sign in and close the window, then call `sync`.";
+      }),
   );
 
   server.registerTool(
