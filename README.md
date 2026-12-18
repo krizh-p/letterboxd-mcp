@@ -63,7 +63,7 @@ Without a key, `sync` skips this step and says so. Film lookups never touch Lett
    - Describe the app plainly, for example "Personal Letterboxd stats, run locally".
    - Share only what the form strictly requires. TMDB is free for non-commercial use, and nothing in this tool needs your personal details.
 
-   TMDB would like your address, your business details, and possibly your blood type, all for a free API key. In completely unrelated news, [Fake Name Generator](https://www.fakenamegenerator.com/) exists. No reason. Just thought you should know.
+   TMDB asks for personal information at signup. In unrelated news, [Fake Name Generator](https://www.fakenamegenerator.com/) exists. No reason. Just thought you should know.
 4. Back on the API settings page, copy either the **API Read Access Token** (a long string starting with `eyJ`) or the **API Key** (a short one). Either works.
 5. Copy `.env.sample` to `.env` in this folder (if `.env` does not exist yet) and paste the key after `TMDB_API_KEY=`:
 
