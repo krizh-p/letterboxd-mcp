@@ -17,14 +17,14 @@ function parseCsv(text: string): { columns: string[]; rows: Record<string, strin
     const blank = text.search(/\r?\n\r?\n/);
     if (blank >= 0) text = text.slice(text.indexOf("\n", blank + 1) + 1);
   }
+  let columns: string[] = [];
   const rows: Record<string, string>[] = parse(text, {
-    columns: true,
+    columns: (header: string[]) => (columns = header),
     skip_empty_lines: true,
     relax_column_count: true,
     bom: true,
   });
-  const header = parse(text, { to_line: 1, bom: true, relax_column_count: true })[0] ?? [];
-  return { columns: header, rows };
+  return { columns, rows };
 }
 
 function toDataset(path: string, text: string): Dataset {

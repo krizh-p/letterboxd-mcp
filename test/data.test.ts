@@ -8,7 +8,7 @@ test("unpackExport parses BOM, quoted multi-line fields, and nested lists", () =
     "diary.csv": strToU8('\uFEFFDate,Name,Review\n2024-01-01,Heat,"Great\nfilm, truly"\n2024-01-02,Alien,\n'),
     "ratings.csv": strToU8("Date,Name,Rating\n2024-01-01,Heat,4.5\n"),
     "lists/my-list.csv": strToU8(
-      "Letterboxd list export v7\nDate,Name,Tags,URL,Description\n2024-01-01,My list,,https://x,d\n\nPosition,Name,Year\n1,Heat,1995\n2,Alien,1979\n",
+      "Letterboxd list export v7\r\nDate,Name,Tags,URL,Description\r\n2024-01-01,My list,,https://x,d\r\n\r\nPosition,Name,Year\r\n1,Heat,1995\r\n2,Alien,1979\r\n",
     ),
     "notes.txt": strToU8("ignored"),
   });
@@ -19,6 +19,7 @@ test("unpackExport parses BOM, quoted multi-line fields, and nested lists", () =
   assert.deepEqual(byName.diary.columns, ["Date", "Name", "Review"]);
   assert.equal(byName.diary.rows[0].Review, "Great\nfilm, truly");
   assert.equal(byName.ratings.rows[0].Rating, "4.5");
+  assert.deepEqual(byName["lists/my-list"].columns, ["Position", "Name", "Year"]);
   assert.equal(byName["lists/my-list"].rows.length, 2);
   assert.equal(byName["lists/my-list"].rows[1].Name, "Alien");
 });
