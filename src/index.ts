@@ -132,7 +132,10 @@ if (cmd === "login") {
   console.log(filmsNote);
 } else if (cmd === "import") {
   if (!process.argv[3]) throw new Error("Usage: npm run import <path to export.zip>");
-  const { datasets, filmsNote } = await importExport(resolve(process.argv[3]));
+  const { datasets, filmsNote } = await importExport(resolve(process.argv[3])).catch((e: Error) => {
+    console.error(e.message);
+    process.exit(1);
+  });
   for (const d of datasets) console.log(`${d.name}\t${d.rows.length} rows`);
   console.log(filmsNote);
 } else if (cmd === "wrapped") {
