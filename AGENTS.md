@@ -1,0 +1,21 @@
+# letterboxd-mcp
+
+A stdio MCP server that gives any agent your Letterboxd data. Letterboxd sits behind Cloudflare, which blocks plain HTTP clients and headless Chrome. The server drives a visible Chrome window (Playwright, `channel: "chrome"`, a persistent profile) only to sign in and to download Letterboxd's official data export ZIP. All queries then read the local copy.
+
+## Layout
+
+- `src/index.ts`: entry point. No argument starts the MCP server. `login` and `sync` run the same steps from a terminal.
+- `src/browser.ts`: Chrome profile, sign-in, and export download.
+- `src/data.ts`: unzips the export and parses each CSV into rows.
+
+## Commands
+
+- `npm run check`: type-check.
+- `npm run login`: open Chrome to sign in.
+- `npm run sync`: download a fresh export.
+
+Node 22.18 or later runs the TypeScript directly through type stripping, so the code may use only erasable syntax (no enums, namespaces, or parameter properties).
+
+## Commits
+
+Use Conventional Commits: `type(scope): subject`. Pick the type that fits the change: `feat`, `fix`, `refactor`, `docs`, `test`, `chore`, `build`, `perf`. Write the subject in the imperative, lowercase, with no trailing period. Example: `fix(browser): wait for the export download to finish`.
