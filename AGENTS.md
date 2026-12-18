@@ -7,6 +7,7 @@ A stdio MCP server that gives any agent your Letterboxd data. Letterboxd sits be
 - `src/index.ts`: entry point. No argument starts the MCP server. `login` and `sync` run the same steps from a terminal.
 - `src/browser.ts`: Chrome profile, sign-in, and export download.
 - `src/data.ts`: unzips the export and parses each CSV into rows.
+- `src/films.ts`: builds the `films` dataset from TMDB (needs `TMDB_API_KEY`), cached per film.
 
 ## Commands
 

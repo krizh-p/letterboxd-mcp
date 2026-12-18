@@ -42,8 +42,8 @@ export function unpackExport(zip: Uint8Array): Dataset[] {
 
 let cache: Dataset[] | undefined;
 
-export function writeExport(zip: Uint8Array, dir: string): Dataset[] {
-  const entries = csvEntries(zip);
+export function writeExport(zip: Uint8Array, dir: string, extra: Record<string, string> = {}): Dataset[] {
+  const entries: [string, Uint8Array | string][] = [...csvEntries(zip), ...Object.entries(extra)];
   rmSync(dir, { recursive: true, force: true });
   for (const [path, bytes] of entries) {
     const file = join(dir, path);

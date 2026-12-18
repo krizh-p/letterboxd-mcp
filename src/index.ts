@@ -3,8 +3,9 @@ import { join } from "node:path";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
-import { EXPORT_DIR, downloadExport, openSignIn, signedInAs } from "./browser.ts";
-import { loadDatasets, writeExport, type Dataset } from "./data.ts";
+import { EXPORT_DIR, HOME, downloadExport, openSignIn, signedInAs } from "./browser.ts";
+import { loadDatasets, unpackExport, writeExport, type Dataset } from "./data.ts";
+import { enrichFilms } from "./films.ts";
 
 function summarize(datasets: Dataset[]) {
   return {
@@ -18,9 +19,21 @@ function summarize(datasets: Dataset[]) {
   };
 }
 
-async function sync(): Promise<Dataset[]> {
-  const zipPath = await downloadExport();
-  return writeExport(readFileSync(zipPath), EXPORT_DIR);
+async function filmsCsv(zip: Uint8Array): Promise<{ extra: Record<string, string>; filmsNote: string }> {
+  const key = process.env.TMDB_API_KEY;
+  if (!key) return { extra: {}, filmsNote: "films dataset skipped: TMDB_API_KEY is not set (see README)." };
+  try {
+    const films = await enrichFilms(unpackExport(zip), key, join(HOME, "tmdb-cache.json"));
+    return { extra: { "films.csv": films.csv }, filmsNote: `films: matched ${films.matched}/${films.total} on TMDB.` };
+  } catch (e) {
+    return { extra: {}, filmsNote: `films dataset skipped: ${e instanceof Error ? e.message : String(e)}` };
+  }
+}
+
+async function sync(): Promise<{ datasets: Dataset[]; filmsNote: string }> {
+  const zip = readFileSync(await downloadExport());
+  const { extra, filmsNote } = await filmsCsv(zip);
+  return { datasets: writeExport(zip, EXPORT_DIR, extra), filmsNote };
 }
 
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
@@ -42,7 +55,9 @@ if (cmd === "login") {
   console.log(user ? `Signed in as ${user}` : "Not signed in. Run `npm run login` again.");
   process.exitCode = user ? 0 : 1;
 } else if (cmd === "sync") {
-  for (const d of await sync()) console.log(`${d.name}\t${d.rows.length} rows`);
+  const { datasets, filmsNote } = await sync();
+  for (const d of datasets) console.log(`${d.name}\t${d.rows.length} rows`);
+  console.log(filmsNote);
 } else {
   const server = new McpServer({ name: "letterboxd", version: "0.1.0" });
 
@@ -63,9 +78,13 @@ if (cmd === "login") {
     "sync",
     {
       description:
-        "Step 2, and again whenever fresh data is wanted. Requires `login` first. Briefly opens Chrome, downloads the user's official Letterboxd data export (diary, ratings, reviews, watched, watchlist, lists, likes), and replaces the local copy. Returns each dataset's name, row count, columns and CSV file path. Agents that can read files may load those CSV paths directly (pandas, DuckDB, etc.).",
+        "Step 2, and again whenever fresh data is wanted. Requires `login` first. Briefly opens Chrome, downloads the user's official Letterboxd data export (diary, ratings, reviews, watched, watchlist, lists, likes), and replaces the local copy. If TMDB_API_KEY is set, also builds a `films` dataset with TMDB metadata per film (genres, directors, cast, runtime, countries, languages, studios, release date, TMDB rating and votes, poster URL, overview, IMDb ID); `filmsNote` reports the match count or why it was skipped. Returns each dataset's name, row count, columns and CSV file path. Agents that can read files may load those CSV paths directly (pandas, DuckDB, etc.). Film metadata: this product uses the TMDB API but is not endorsed or certified by TMDB.",
     },
-    () => tool(async () => summarize(await sync())),
+    () =>
+      tool(async () => {
+        const { datasets, filmsNote } = await sync();
+        return { ...summarize(datasets), filmsNote };
+      }),
   );
 
   server.registerTool(
@@ -81,7 +100,7 @@ if (cmd === "login") {
     "get_dataset",
     {
       description:
-        "Returns rows of one dataset from the local export as JSON {name, total, offset, rows}. Use list_datasets for valid names (e.g. diary, ratings, reviews, watched, watchlist, lists/<list-name>, likes/films). Page with offset and limit; for bulk analysis prefer reading the CSV path directly if you can.",
+        "Returns rows of one dataset from the local export as JSON {name, total, offset, rows}. Use list_datasets for valid names (e.g. diary, ratings, reviews, watched, watchlist, films, lists/<list-name>, likes/films). Join `films` to watched, ratings, watchlist, likes/films on `Letterboxd URI` (lists use `URL`); join it to diary and reviews on Name + Year, because their URIs point at the entry, not the film. Multi-value film fields are separated by '; '. Page with offset and limit; for bulk analysis prefer reading the CSV path directly if you can.",
       inputSchema: {
         name: z.string().describe("Dataset name from list_datasets"),
         offset: z.number().int().min(0).default(0).describe("First row to return"),
