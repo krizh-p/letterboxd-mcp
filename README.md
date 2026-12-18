@@ -62,6 +62,8 @@ Without a key, `sync` skips this step and says so. Film lookups never touch Lett
    - For the website, use `http://localhost` or the URL of your copy of this repo.
    - Describe the app plainly, for example "Personal Letterboxd stats, run locally".
    - Share only what the form strictly requires. TMDB is free for non-commercial use, and nothing in this tool needs your personal details.
+
+   TMDB asks for some details at signup. Completely unrelated, this might help: https://www.fakenamegenerator.com/
 4. Back on the API settings page, copy either the **API Read Access Token** (a long string starting with `eyJ`) or the **API Key** (a short one). Either works.
 5. Copy `.env.sample` to `.env` in this folder (if `.env` does not exist yet) and paste the key after `TMDB_API_KEY=`:
 
