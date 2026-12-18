@@ -57,7 +57,11 @@ Without a key, `sync` skips this step and says so. Film lookups never touch Lett
 
 1. Create a free account at https://www.themoviedb.org/signup and confirm your email.
 2. On a desktop browser, open https://www.themoviedb.org/settings/api (account settings, then **API** in the left sidebar).
-3. Request an API key, accept TMDB's terms of use, and fill in the short application form. For a personal project, describe it plainly, for example "Personal Letterboxd stats".
+3. Request an API key, accept TMDB's terms of use, and fill in the application form. The form asks for a website, business details, and an address even for free personal use. You do not need a business or a website for this:
+   - Choose personal or non-commercial use where the form offers it.
+   - For the website, use `http://localhost` or the URL of your copy of this repo.
+   - Describe the app plainly, for example "Personal Letterboxd stats, run locally".
+   - Share only what the form strictly requires. TMDB is free for non-commercial use, and nothing in this tool needs your personal details.
 4. Back on the API settings page, copy either the **API Read Access Token** (a long string starting with `eyJ`) or the **API Key** (a short one). Either works.
 5. Copy `.env.sample` to `.env` in this folder (if `.env` does not exist yet) and paste the key after `TMDB_API_KEY=`:
 
