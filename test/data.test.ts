@@ -1,0 +1,24 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { strToU8, zipSync } from "fflate";
+import { unpackExport } from "../src/data.ts";
+
+test("unpackExport parses BOM, quoted multi-line fields, and nested lists", () => {
+  const zip = zipSync({
+    "diary.csv": strToU8('\uFEFFDate,Name,Review\n2024-01-01,Heat,"Great\nfilm, truly"\n2024-01-02,Alien,\n'),
+    "ratings.csv": strToU8("Date,Name,Rating\n2024-01-01,Heat,4.5\n"),
+    "lists/my-list.csv": strToU8(
+      "Letterboxd list export v7\nDate,Name,Tags,URL,Description\n2024-01-01,My list,,https://x,d\n\nPosition,Name,Year\n1,Heat,1995\n2,Alien,1979\n",
+    ),
+    "notes.txt": strToU8("ignored"),
+  });
+  const byName = Object.fromEntries(unpackExport(zip).map((d) => [d.name, d]));
+
+  assert.deepEqual(Object.keys(byName).sort(), ["diary", "lists/my-list", "ratings"]);
+  assert.equal(byName.diary.rows.length, 2);
+  assert.deepEqual(byName.diary.columns, ["Date", "Name", "Review"]);
+  assert.equal(byName.diary.rows[0].Review, "Great\nfilm, truly");
+  assert.equal(byName.ratings.rows[0].Rating, "4.5");
+  assert.equal(byName["lists/my-list"].rows.length, 2);
+  assert.equal(byName["lists/my-list"].rows[1].Name, "Alien");
+});

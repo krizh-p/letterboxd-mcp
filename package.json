@@ -9,7 +9,8 @@
     "start": "node src/index.ts",
     "login": "node src/index.ts login",
     "sync": "node src/index.ts sync",
-    "check": "tsc --noEmit"
+    "check": "tsc --noEmit",
+    "test": "node --test"
   },
   "license": "MIT",
   "dependencies": {
