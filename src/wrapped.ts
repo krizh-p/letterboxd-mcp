@@ -1,8 +1,13 @@
 import { readFileSync } from "node:fs";
 import type { Dataset } from "./data.ts";
+import type { Activity } from "./rss.ts";
 
 export type Ranked = { name: string; count: number };
 export type FilmCard = { name: string; year: string; rating: number | null; poster: string | null };
+export type FriendFeed = { username: string; activity: Activity[] };
+export type Friend = { username: string; recent: number; seen: number };
+export type HotTake = { name: string; year: string; poster: string | null; yours: number; friend: string; theirs: number };
+export type RadarFilm = { name: string; year: string; poster: string | null; friends: string[] };
 export type Wrapped = {
   year: number;
   username: string;
@@ -26,6 +31,10 @@ export type Wrapped = {
   longestStreak: number;
   liked: number;
   longestReview: { name: string; words: number } | null;
+  /** From friends' public feeds, which hold only their latest diary entries: never a full year. */
+  friends: Friend[];
+  hotTake: HotTake | null;
+  radar: RadarFilm[];
 };
 
 type Row = Record<string, string>;
@@ -70,7 +79,55 @@ export function latestYear(datasets: Dataset[]): number {
   return years[years.length - 1];
 }
 
-export function wrap(datasets: Dataset[], year: number): Wrapped {
+const HOT_TAKE_GAP = 1.5;
+const RADAR_SIZE = 5;
+const activityKey = (a: Activity) => `${a.name} (${a.year})`;
+
+function friendStats(datasets: Dataset[], feeds: FriendFeed[]): Pick<Wrapped, "friends" | "hotTake" | "radar"> {
+  const seen = new Set([...(rowsOf(datasets, "watched") ?? []), ...(rowsOf(datasets, "diary") ?? [])].map(filmKey));
+  const myRatings = new Map((rowsOf(datasets, "ratings") ?? []).map((r) => [filmKey(r), Number(r.Rating)]));
+
+  // A rewatch puts a film in a feed twice; count and show it once per friend.
+  const lately = feeds.map(({ username, activity }) => ({
+    username,
+    films: activity.filter((a, i) => activity.findIndex((o) => activityKey(o) === activityKey(a)) === i),
+  }));
+
+  const friends = lately
+    .filter((f) => f.films.length > 0)
+    .map((f) => ({ username: f.username, recent: f.films.length, seen: f.films.filter((a) => seen.has(activityKey(a))).length }))
+    .toSorted((a, b) => b.seen / b.recent - a.seen / a.recent || b.recent - a.recent || a.username.localeCompare(b.username));
+
+  const takes: HotTake[] = lately.flatMap((f) =>
+    f.films.flatMap((a) => {
+      const yours = myRatings.get(activityKey(a));
+      return yours === undefined || a.rating === null
+        ? []
+        : [{ name: a.name, year: a.year, poster: a.poster, yours, friend: f.username, theirs: a.rating }];
+    }),
+  );
+  const gap = (t: HotTake) => Math.abs(t.yours - t.theirs);
+  const hotTake = takes.toSorted((a, b) => gap(b) - gap(a) || a.name.localeCompare(b.name))[0];
+
+  const unseen = new Map<string, { film: RadarFilm; best: number }>();
+  for (const f of lately) {
+    for (const a of f.films.filter((a) => !seen.has(activityKey(a)))) {
+      const entry = unseen.get(activityKey(a)) ?? { film: { name: a.name, year: a.year, poster: null, friends: [] }, best: -1 };
+      entry.film.friends.push(f.username);
+      entry.film.poster ??= a.poster;
+      entry.best = Math.max(entry.best, a.rating ?? -1);
+      unseen.set(activityKey(a), entry);
+    }
+  }
+  const radar = [...unseen.values()]
+    .toSorted((a, b) => b.film.friends.length - a.film.friends.length || b.best - a.best || a.film.name.localeCompare(b.film.name))
+    .slice(0, RADAR_SIZE)
+    .map((e) => e.film);
+
+  return { friends, hotTake: hotTake && gap(hotTake) >= HOT_TAKE_GAP ? hotTake : null, radar };
+}
+
+export function wrap(datasets: Dataset[], year: number, feeds: FriendFeed[] = []): Wrapped {
   const entries = (rowsOf(datasets, "diary") ?? []).filter((r) => yearOf(r) === year);
   const filmRows = rowsOf(datasets, "films");
   const meta = filmRows && new Map(filmRows.map((r) => [filmKey(r), r]));
@@ -134,6 +191,7 @@ export function wrap(datasets: Dataset[], year: number): Wrapped {
     longestStreak: longestStreak(entries.map(dateOf)),
     liked: (rowsOf(datasets, "likes/films") ?? []).filter((r) => yearOf(r) === year).length,
     longestReview: longest && wordCount(longest.Review) ? { name: longest.Name, words: wordCount(longest.Review) } : null,
+    ...friendStats(datasets, feeds),
   };
 }
 

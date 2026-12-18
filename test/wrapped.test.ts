@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Dataset } from "../src/data.ts";
+import type { Activity } from "../src/rss.ts";
 import { latestYear, renderWrapped, wrap } from "../src/wrapped.ts";
 
 const dataset = (name: string, rows: Record<string, string>[]): Dataset => ({ name, path: `${name}.csv`, columns: [], rows });
@@ -104,4 +105,78 @@ test("wrap reads decade, weekday, streak, likes, and longest review from the exp
   assert.equal(w.longestStreak, 2);
   assert.equal(w.liked, 1);
   assert.deepEqual(w.longestReview, { name: "Ran", words: 6 });
+});
+
+const act = (name: string, year: string, rating: number | null, poster: string | null = null): Activity => ({
+  name,
+  year,
+  watchedDate: "2026-12-01",
+  rating,
+  rewatch: false,
+  liked: false,
+  tmdbId: null,
+  poster,
+  link: "",
+});
+const mine = [
+  diary,
+  dataset("watched", [
+    { Name: "Heat", Year: "1995" },
+    { Name: "Alien", Year: "1979" },
+    { Name: "Old Favourite", Year: "1960" },
+  ]),
+  dataset("ratings", [
+    { Name: "Heat", Year: "1995", Rating: "4.5" },
+    { Name: "Alien", Year: "1979", Rating: "5" },
+    { Name: "Old Favourite", Year: "1960", Rating: "3" },
+  ]),
+];
+
+test("wrap leaves friends, hotTake, and radar empty without feeds", () => {
+  const w = wrap(mine, 2026);
+  assert.deepEqual(w.friends, []);
+  assert.equal(w.hotTake, null);
+  assert.deepEqual(w.radar, []);
+});
+
+test("wrap ranks friends by the share of their recent films you have seen, counting a rewatch once", () => {
+  const w = wrap(mine, 2026, [
+    { username: "low", activity: [act("Heat", "1995", 4), act("Nope", "2020", 3), act("Nada", "2021", 3), act("Nil", "2022", 3)] },
+    { username: "high", activity: [act("Alien", "1979", 5), act("Alien", "1979", 5), act("Old Favourite", "1960", null), act("Nope", "2020", 3)] },
+    { username: "empty", activity: [] },
+  ]);
+  assert.deepEqual(w.friends, [
+    { username: "high", recent: 3, seen: 2 },
+    { username: "low", recent: 4, seen: 1 },
+  ]);
+});
+
+test("wrap picks the shared film with the biggest rating gap, and only from 1.5 stars apart", () => {
+  const feeds = (theirs: number) => [{ username: "pal", activity: [act("Heat", "1995", theirs, "https://img/heat.jpg"), act("Alien", "1979", 4)] }];
+  assert.deepEqual(wrap(mine, 2026, feeds(2)).hotTake, {
+    name: "Heat",
+    year: "1995",
+    poster: "https://img/heat.jpg",
+    yours: 4.5,
+    friend: "pal",
+    theirs: 2,
+  });
+  // Heat is 1.5 apart (kept); Alien is 1 apart.
+  assert.equal(wrap(mine, 2026, feeds(3)).hotTake?.name, "Heat");
+  // Heat is 1 apart and Alien is 1 apart: no hot take.
+  assert.equal(wrap(mine, 2026, feeds(3.5)).hotTake, null);
+  // An unrated friend entry, or a film you did not rate, never makes a hot take.
+  assert.equal(wrap(mine, 2026, [{ username: "pal", activity: [act("Heat", "1995", null), act("Nope", "2020", 0.5)] }]).hotTake, null);
+});
+
+test("wrap's radar skips films you watched, ranks by friend count then best rating, and keeps five", () => {
+  const w = wrap(mine, 2026, [
+    { username: "a", activity: [act("Heat", "1995", 5), act("Both", "2020", 3, "https://img/both.jpg"), act("Solo High", "2021", 5), act("Solo Low", "2022", 2)] },
+    { username: "b", activity: [act("Both", "2020", 4), act("Ran", "1985", 5), act("Solo Mid", "2023", 3), act("Six", "2024", 1)] },
+    { username: "c", activity: [act("Seven", "2025", 1)] },
+  ]);
+  // Ran is in the diary (watched in 2026) even though it is not in `watched`.
+  assert.deepEqual(w.radar.map((f) => f.name), ["Both", "Solo High", "Solo Mid", "Solo Low", "Seven"]);
+  // Seven and Six tie on friends and rating; the name breaks it, and Six falls off the end.
+  assert.deepEqual(w.radar[0], { name: "Both", year: "2020", poster: "https://img/both.jpg", friends: ["a", "b"] });
 });
