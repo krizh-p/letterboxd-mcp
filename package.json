@@ -9,6 +9,7 @@
     "start": "node src/index.ts",
     "login": "node src/index.ts login",
     "sync": "node src/index.ts sync",
+    "wrapped": "node src/index.ts wrapped",
     "check": "tsc --noEmit",
     "test": "node --test"
   },

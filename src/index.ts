@@ -1,6 +1,6 @@
-import { readFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
+import { fileURLToPath, pathToFileURL } from "node:url";
 import { parseEnv } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
@@ -8,6 +8,7 @@ import { z } from "zod";
 import { EXPORT_DIR, HOME, downloadExport, openSignIn, signedInAs } from "./browser.ts";
 import { loadDatasets, unpackExport, writeExport, type Dataset } from "./data.ts";
 import { enrichFilms } from "./films.ts";
+import { diaryYears, latestYear, renderWrapped, wrap } from "./wrapped.ts";
 
 function summarize(datasets: Dataset[]) {
   return {
@@ -55,6 +56,18 @@ async function sync(): Promise<{ datasets: Dataset[]; filmsNote: string }> {
   return { datasets: writeExport(zip, EXPORT_DIR, extra), filmsNote };
 }
 
+function makeWrapped(year?: number) {
+  const datasets = loadDatasets(EXPORT_DIR);
+  const y = year ?? latestYear(datasets);
+  const wrapped = wrap(datasets, y);
+  if (!wrapped.entries) {
+    throw new Error(`No diary entries watched in ${y}. Years with entries: ${diaryYears(datasets).join(", ") || "none"}.`);
+  }
+  const path = join(HOME, `wrapped-${y}.html`);
+  writeFileSync(path, renderWrapped(wrapped));
+  return { path, url: pathToFileURL(path).href, ...wrapped };
+}
+
 const text = (value: unknown) => ({ content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] });
 
 async function tool(fn: () => unknown | Promise<unknown>) {
@@ -77,6 +90,8 @@ if (cmd === "login") {
   const { datasets, filmsNote } = await sync();
   for (const d of datasets) console.log(`${d.name}\t${d.rows.length} rows`);
   console.log(filmsNote);
+} else if (cmd === "wrapped") {
+  console.log(makeWrapped(process.argv[3] ? Number(process.argv[3]) : undefined).path);
 } else {
   const server = new McpServer({ name: "letterboxd", version: "0.1.0" });
 
@@ -135,6 +150,18 @@ if (cmd === "login") {
         }
         return { name, total: dataset.rows.length, offset, rows: dataset.rows.slice(offset, offset + limit) };
       }),
+  );
+
+  server.registerTool(
+    "wrapped",
+    {
+      description:
+        "Call this when the user asks for their wrapped, year in review, or year in film. Builds a Spotify-Wrapped-style story page (entries, hours, busiest month, top genres, directors, actors, rating personality, top rated films, share card) from the local export and writes it to an HTML file. Run `sync` first so the export is current. Give the user the returned `path` or `url` to open in a browser; the stats are also returned. Genres, hours, directors, actors, and posters need the `films` dataset, which needs TMDB_API_KEY set at sync time (see README); without it those slides are left out.",
+      inputSchema: {
+        year: z.number().int().optional().describe("Calendar year to wrap. Defaults to the year of the latest diary watch."),
+      },
+    },
+    ({ year }) => tool(() => makeWrapped(year)),
   );
 
   await server.connect(new StdioServerTransport());
