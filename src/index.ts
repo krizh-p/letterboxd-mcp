@@ -1,5 +1,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { parseEnv } from "node:util";
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { z } from "zod";
@@ -19,9 +21,21 @@ function summarize(datasets: Dataset[]) {
   };
 }
 
+const ENV_FILE = fileURLToPath(new URL("../.env", import.meta.url));
+
+// Read on every sync so editing .env needs no restart. A key in the MCP client's env wins.
+function tmdbKey(): string | undefined {
+  if (process.env.TMDB_API_KEY) return process.env.TMDB_API_KEY;
+  try {
+    return parseEnv(readFileSync(ENV_FILE, "utf8")).TMDB_API_KEY || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 async function filmsCsv(zip: Uint8Array): Promise<{ extra: Record<string, string>; filmsNote: string }> {
-  const key = process.env.TMDB_API_KEY;
-  if (!key) return { extra: {}, filmsNote: "films dataset skipped: TMDB_API_KEY is not set (see README)." };
+  const key = tmdbKey();
+  if (!key) return { extra: {}, filmsNote: `films dataset skipped: set TMDB_API_KEY in ${ENV_FILE} (see README).` };
   try {
     const films = await enrichFilms(unpackExport(zip), key, join(HOME, "tmdb-cache.json"));
     return { extra: { "films.csv": films.csv }, filmsNote: `films: matched ${films.matched}/${films.total} on TMDB.` };

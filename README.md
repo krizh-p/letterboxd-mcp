@@ -59,26 +59,13 @@ Without a key, `sync` skips this step and says so. Film lookups never touch Lett
 2. On a desktop browser, open https://www.themoviedb.org/settings/api (account settings, then **API** in the left sidebar).
 3. Request an API key, accept TMDB's terms of use, and fill in the short application form. For a personal project, describe it plainly, for example "Personal Letterboxd stats".
 4. Back on the API settings page, copy either the **API Read Access Token** (a long string starting with `eyJ`) or the **API Key** (a short one). Either works.
-5. Give the key to the server as `TMDB_API_KEY`:
-
-   Claude Code (replace the entry you added during setup):
+5. Copy `.env.sample` to `.env` in this folder (if `.env` does not exist yet) and paste the key after `TMDB_API_KEY=`:
 
    ```sh
-   claude mcp remove letterboxd -s user
-   claude mcp add letterboxd --scope user -e TMDB_API_KEY=<your key> -- node /abs/path/to/letterboxd-mcp/src/index.ts
+   TMDB_API_KEY=<your key>
    ```
 
-   Claude Desktop, Cursor, and others: add an `env` block to the server entry:
-
-   ```json
-   "letterboxd": {
-     "command": "node",
-     "args": ["/abs/path/to/letterboxd-mcp/src/index.ts"],
-     "env": { "TMDB_API_KEY": "<your key>" }
-   }
-   ```
-
-   Terminal: `TMDB_API_KEY=<your key> npm run sync` (PowerShell: `$env:TMDB_API_KEY="<your key>"; npm run sync`).
+   The server reads `.env` from its own folder on every `sync`, so no restart or client config change is needed. `.env` is git-ignored. A `TMDB_API_KEY` set in your MCP client's `env` block or your shell takes priority over `.env`.
 
 6. Run `sync`. Its result ends with a line like `films: matched 148/150 on TMDB.`
 
