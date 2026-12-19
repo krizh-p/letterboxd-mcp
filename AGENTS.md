@@ -4,6 +4,7 @@ A stdio MCP server that gives any agent your Letterboxd data. Letterboxd sits be
 
 ## Layout
 
+- `bin/letterboxd-mcp.js`: the `npx` entry. Node will not strip types under `node_modules`, so it strips them in a load hook, then imports `src/index.ts`.
 - `src/index.ts`: entry point. No argument starts the MCP server. `login`, `sync`, `import <zip>`, and `wrapped [year] [friend ...]` run the same steps from a terminal.
 - `src/browser.ts`: Chrome profile, sign-in, and export download.
 - `src/data.ts`: unzips the export and parses each CSV into rows.
@@ -12,10 +13,10 @@ A stdio MCP server that gives any agent your Letterboxd data. Letterboxd sits be
 
 ## Commands
 
-- `npm run check`: type-check.
-- `npm run login`: open Chrome to sign in.
-- `npm run sync`: download a fresh export.
-- `npm run import <zip>`: load an export ZIP you downloaded yourself, no Chrome.
+- `pnpm run check`: type-check.
+- `pnpm run login`: open Chrome to sign in.
+- `pnpm run sync`: download a fresh export.
+- `pnpm run import <zip>`: load an export ZIP you downloaded yourself, no Chrome.
 
 Node 22.18 or later runs the TypeScript directly through type stripping, so the code may use only erasable syntax (no enums, namespaces, or parameter properties).
 

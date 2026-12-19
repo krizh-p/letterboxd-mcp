@@ -124,14 +124,14 @@ if (cmd === "login") {
   console.log("Sign in to Letterboxd in the Chrome window, then close it.");
   await openSignIn();
   const user = await signedInAs();
-  console.log(user ? `Signed in as ${user}` : "Not signed in. Run `npm run login` again.");
+  console.log(user ? `Signed in as ${user}` : "Not signed in. Run `pnpm run login` again.");
   process.exitCode = user ? 0 : 1;
 } else if (cmd === "sync") {
   const { datasets, filmsNote } = await sync();
   for (const d of datasets) console.log(`${d.name}\t${d.rows.length} rows`);
   console.log(filmsNote);
 } else if (cmd === "import") {
-  if (!process.argv[3]) throw new Error("Usage: npm run import <path to export.zip>");
+  if (!process.argv[3]) throw new Error("Usage: pnpm run import <path to export.zip>");
   const { datasets, filmsNote } = await importExport(resolve(process.argv[3])).catch((e: Error) => {
     console.error(e.message);
     process.exit(1);

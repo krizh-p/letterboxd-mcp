@@ -2,28 +2,43 @@
 
 A stdio MCP server that gives any MCP client your Letterboxd data (diary, ratings, reviews, watched, watchlist, lists, likes) for analysis.
 
-Letterboxd is behind Cloudflare, which blocks plain HTTP clients and headless Chrome, and its sign-in form rejects automated browsers. So you sign in once in a normal Chrome window, and the export download runs in a visible Chrome window (Playwright) on that same saved profile. Everything else reads the local copy of your official data export.
+To try it, install the server (see [MCP client config](#mcp-client-config)), then ask your agent:
+
+> Give me my Letterboxd wrapped
+
+The first time, a Chrome window opens. Sign in to Letterboxd as you normally would, then close the window. After that, the server reads a local copy of your Letterboxd data export and opens Chrome again only to download a fresh one.
 
 ## Setup
 
 Needs Node 22.18+ and Google Chrome.
 
-```sh
-npm install
-npm run login   # Chrome opens; sign in to Letterboxd, then close the window
-```
-
-Or skip Chrome: download your export ZIP from Letterboxd (Settings > Data > Export your data) and call `import_export` with its path, or run `npm run import <zip>`.
+To skip Chrome, download your export ZIP from Letterboxd (Settings > Data > Export your data) and ask your agent to import it (the `import_export` tool).
 
 Data lives in `~/.letterboxd-mcp` (override with `LETTERBOXD_MCP_HOME`). Set `LETTERBOXD_MCP_CHROME` to the Chrome executable if it is not in the default install location.
 
 ## MCP client config
 
+Each command runs the server straight from GitHub through `npx`, which comes with Node.
+
 Claude Code:
 
 ```sh
-claude mcp add letterboxd -- node /abs/path/to/letterboxd-mcp/src/index.ts
+claude mcp add letterboxd -- npx -y github:krizh-p/letterboxd-mcp
 ```
+
+Codex:
+
+```sh
+codex mcp add letterboxd -- npx -y github:krizh-p/letterboxd-mcp
+```
+
+Pi:
+
+```sh
+pi mcp add letterboxd -- npx -y github:krizh-p/letterboxd-mcp
+```
+
+OMP: run `/mcp add` in a session, or put the JSON below in `~/.omp/agent/mcp.json`.
 
 Claude Desktop, Cursor, and others:
 
@@ -31,12 +46,25 @@ Claude Desktop, Cursor, and others:
 {
   "mcpServers": {
     "letterboxd": {
-      "command": "node",
-      "args": ["/abs/path/to/letterboxd-mcp/src/index.ts"]
+      "command": "npx",
+      "args": ["-y", "github:krizh-p/letterboxd-mcp"]
     }
   }
 }
 ```
+
+If a client on Windows reports `spawn npx ENOENT`, use `cmd` as the command and put `/c` and `npx` in front of the arguments.
+
+### From source
+
+```sh
+git clone https://github.com/krizh-p/letterboxd-mcp
+cd letterboxd-mcp
+pnpm install
+pnpm run login   # Chrome opens; sign in to Letterboxd, then close the window
+```
+
+Then point your client at `node /abs/path/to/letterboxd-mcp/src/index.ts` instead of `npx`.
 
 ## Tools
 
@@ -71,7 +99,9 @@ Without a key, `sync` skips this step and says so. Film lookups never touch Lett
 
    TMDB asks for personal information at signup. In unrelated news, [Fake Name Generator](https://www.fakenamegenerator.com/) exists. No reason. Just thought you should know.
 4. Back on the API settings page, copy either the **API Read Access Token** (a long string starting with `eyJ`) or the **API Key** (a short one). Either works.
-5. Copy `.env.sample` to `.env` in this folder (if `.env` does not exist yet) and paste the key after `TMDB_API_KEY=`:
+5. With an `npx` install, add the key to the install command before the `--`: `-e TMDB_API_KEY=<your key>` for Claude Code, `--env TMDB_API_KEY=<your key>` for Codex and Pi, or an `env` block in JSON configs. Restart the client.
+
+   From source, copy `.env.sample` to `.env` in this folder (if `.env` does not exist yet) and paste the key after `TMDB_API_KEY=`:
 
    ```sh
    TMDB_API_KEY=<your key>
@@ -83,4 +113,4 @@ Without a key, `sync` skips this step and says so. Film lookups never touch Lett
 
 TMDB is free for non-commercial use with attribution: this product uses the TMDB API but is not endorsed or certified by TMDB.
 
-`npm run sync`, `npm run import <zip>`, `npm run wrapped [year] [friend ...]`, `npm test`, and `npm run check` are also available.
+`pnpm run sync`, `pnpm run import <zip>`, `pnpm run wrapped [year] [friend ...]`, `pnpm test`, and `pnpm run check` are also available.

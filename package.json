@@ -3,8 +3,9 @@
   "version": "0.1.0",
   "description": "MCP server that exports your Letterboxd data (diary, ratings, reviews, watchlist, lists) for AI agents.",
   "type": "module",
-  "bin": { "letterboxd-mcp": "src/index.ts" },
+  "bin": { "letterboxd-mcp": "bin/letterboxd-mcp.js" },
   "engines": { "node": ">=22.18" },
+  "packageManager": "pnpm@12.18.0",
   "scripts": {
     "start": "node src/index.ts",
     "login": "node src/index.ts login",
